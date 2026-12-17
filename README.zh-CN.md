@@ -26,11 +26,11 @@ Music Relay 的做法很简单：**两台设备都装官方音乐 App 并登录�
 ```
 
 - 不传输音频，不解密、不绕过任何 DRM；音质就是播放器上官方 App 的音质。
-- 只用 Android 公开接口：MediaSession（通知使用权）、App 自己的歌曲链接。
+- 使用 Android 公开接口，通过 Media3 控制 Apple Music，通过媒体会话读取播放状态，部分播放器使用歌曲链接。
 
 ## 功能
 
-- **镜像模式**：在手机的音乐 App 里切歌、暂停、拖进度，播放器 1 秒内跟上；手机自动静音。
+- **镜像模式**：在手机音乐 App 里切歌、暂停或拖动进度，播放器会跟随操作，手机自动静音。切歌时播放器可能需要几秒钟缓冲。
 - **支持的 App**：Apple Music、Apple Music 古典乐、QQ音乐、网易云音乐。古典乐和 Apple Music 是同一个曲库，播放器上用 Apple Music 播放，只需安装 Apple Music；可以在设置里选择显示哪些，也可以“自动”跟随正在播放的那个。
 - **通知栏控制**：常驻通知带 ⏮ ⏯ ⏭ 按钮（手机和播放器两边都有），手机通知里还有“停止镜像”。
 - **下拉快捷开关**：像 VPN 开关一样一键开关镜像 / 播放器。
@@ -50,7 +50,13 @@ Music Relay 的做法很简单：**两台设备都装官方音乐 App 并登录�
 
 ## 安装
 
-到 [Releases](../../releases) 下载 `music-relay-<版本>.apk`，在两台设备上都安装。
+[下载 Music Relay 1.1.0](https://github.com/gaowei724/music-relay/releases/download/v1.1.0/music-relay-1.1.0.apk) · [更新说明与 SHA-256 校验文件](../../releases/tag/v1.1.0)
+
+两台设备使用同一个 APK。已有用户请先在**播放器**上覆盖安装，保留原有配对。1.0.x 版遥控端仍可控制新版播放器。
+
+### 1.1.0 的 Apple Music 更新
+
+如果手机显示切歌成功、播放器却停在上一首，请更新播放器。新版使用 AndroidX Media3 控制 Apple Music，核对系统媒体会话返回的歌曲 ID 后才确认切歌成功。已在 Android 16 和 Apple Music 7.1.0 上实测，无需 Root 或 Shizuku。
 
 ## 使用步骤
 
@@ -152,7 +158,8 @@ Apple Music 暂停后仍保留自己的前台服务，普通应用无法结束�
 
 ## 从源码构建
 
-不需要 Gradle，只需要 Android SDK（build-tools 34.0.0、platforms;android-34）和 JDK 17：
+构建需要 Android SDK（build-tools 34.0.0、platforms;android-34）、JDK 17、Python 3 和 curl。
+首次构建会从 Google Maven 和 Maven Central 下载 Media3 及其依赖到 `.media3-cache/`。
 
 ```bash
 export ANDROID_HOME=/path/to/android-sdk

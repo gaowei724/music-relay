@@ -1,4 +1,5 @@
 build/
+.media3-cache/
 signing/
 *.jks
 *.keystore

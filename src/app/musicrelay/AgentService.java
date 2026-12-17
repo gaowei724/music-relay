@@ -61,6 +61,7 @@ public class AgentService extends Service {
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
     private String token;
+    private final AppleController apple = new AppleController();
 
     static String token(Context c) {
         android.content.SharedPreferences p = c.getSharedPreferences("am", MODE_PRIVATE);
@@ -196,7 +197,14 @@ public class AgentService extends Service {
         MediaController c = session();
         if (c == null) return;
         MediaController.TransportControls t = c.getTransportControls();
-        if (ACTION_PREV.equals(act)) t.skipToPrevious();
+        if (AM.equals(c.getPackageName())) {
+            String cmd = ACTION_PREV.equals(act) ? "prev" : ACTION_NEXT.equals(act) ? "next"
+                    : ACTION_PLAY.equals(act) ? "play" : "pause";
+            new Thread(() -> {
+                try { command(cmd, null, AM); }
+                catch (Exception e) { Log.w(TAG, "Notification control failed", e); }
+            }, "notification-control").start();
+        } else if (ACTION_PREV.equals(act)) t.skipToPrevious();
         else if (ACTION_NEXT.equals(act)) t.skipToNext();
         else if (ACTION_PLAY.equals(act)) t.play();
         else t.pause();
@@ -242,6 +250,7 @@ public class AgentService extends Service {
 
     @Override
     public void onDestroy() {
+        apple.release();
         running = false;
         up = false;
         ticker.removeCallbacksAndMessages(null);
@@ -327,7 +336,7 @@ public class AgentService extends Service {
                 return;
             }
             JSONObject res = route(path, args);
-            send(out, 200, "application/json; charset=utf-8",
+            send(out, res.optBoolean("unconfirmed") ? 504 : 200, "application/json; charset=utf-8",
                     res.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             Log.w(TAG, "request", e);
@@ -591,7 +600,7 @@ public class AgentService extends Service {
             MediaController c = session(a);
             PlaybackState st = c == null ? null : c.getPlaybackState();
             if (st != null && st.getState() == PlaybackState.STATE_PLAYING) {
-                c.getTransportControls().pause();
+                if (!AM.equals(a) || !apple.send(this, "pause", null)) c.getTransportControls().pause();
             }
         }
     }
@@ -691,7 +700,7 @@ public class AgentService extends Service {
                     : !started.contains("," + a + ",") && session(a) == null) continue;
             MediaController c = session(a);
             if (c != null) {
-                c.getTransportControls().pause();
+                if (!AM.equals(a) || !apple.send(this, "pause", null)) c.getTransportControls().pause();
                 c.getTransportControls().stop();
             }
             if (a.equals(fg)) {
@@ -809,7 +818,8 @@ public class AgentService extends Service {
             o.put("state", st.getState()).put("pos", pos).put("activeId", st.getActiveQueueItemId());
         }
         if (md != null) {
-            o.put("title", str(md, MediaMetadata.METADATA_KEY_TITLE))
+            o.put("mediaId", str(md, MediaMetadata.METADATA_KEY_MEDIA_ID))
+                    .put("title", str(md, MediaMetadata.METADATA_KEY_TITLE))
                     .put("artist", str(md, MediaMetadata.METADATA_KEY_ARTIST))
                     .put("album", str(md, MediaMetadata.METADATA_KEY_ALBUM))
                     .put("duration", md.getLong(MediaMetadata.METADATA_KEY_DURATION));
@@ -863,6 +873,23 @@ public class AgentService extends Service {
         if (s == null && app == null && "play".equals(c)) s = wake();
         if (s == null) return new JSONObject().put("error", label(app) + " 未运行");
         MediaController.TransportControls t = s.getTransportControls();
+        if (AM.equals(s.getPackageName())) {
+            boolean nativeSent = apple.send(this, c, v);
+            if ("mediaid".equals(c)) {
+                if (!nativeSent) t.playFromMediaId(v, new Bundle());
+                // Check the system session, not Media3's optimistic local timeline.
+                for (int i = 0; i < 36; i++) {
+                    Thread.sleep(125);
+                    MediaController live = session(AM);
+                    MediaMetadata md = live == null ? null : live.getMetadata();
+                    if (md != null && v != null && v.equals(md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)))
+                        return new JSONObject().put("ok", true).put("via", nativeSent ? "media3" : "legacy");
+                }
+                return new JSONObject().put("ok", false).put("unconfirmed", true)
+                        .put("error", "Apple Music 未确认目标曲目");
+            }
+            if (nativeSent) return new JSONObject().put("ok", true).put("via", "media3");
+        }
         switch (String.valueOf(c)) {
             case "mediaid": t.playFromMediaId(v, new Bundle()); break;
             case "uri": t.playFromUri(Uri.parse(v), new Bundle()); break;

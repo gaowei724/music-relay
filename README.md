@@ -28,11 +28,11 @@ official app ── reads the playing song's ID ──► Music Relay ── LAN
 ```
 
 - No audio is streamed and no DRM is touched or bypassed; the sound is whatever the official app produces on the player.
-- Only public Android APIs: MediaSession (via notification access) and the apps' own song links.
+- Uses public Android APIs, including Media3 for Apple Music control, media sessions for playback status and app links for supported players.
 
 ## Features
 
-- **Mirror mode** — skip, pause or seek in the phone's music app and the player follows within a second; the phone mutes itself.
+- **Mirror mode** — skip, pause or seek in the phone's music app and the player follows. The phone mutes itself. Track changes can take a few seconds while the player buffers.
 - **Supported apps** — Apple Music, Apple Music Classical, QQ Music, NetEase Cloud Music. Classical plays through Apple Music on the player (same catalog), so the player only needs Apple Music. Choose which ones appear, or let "Auto" follow whichever is playing.
 - **Notification controls** — the ongoing notification has ⏮ ⏯ ⏭ buttons on both devices; the phone's also has "Stop mirroring".
 - **Quick Settings tile** — switch mirroring (phone) or the player (receiver) on and off like a VPN toggle.
@@ -52,7 +52,13 @@ official app ── reads the playing song's ID ──► Music Relay ── LAN
 
 ## Install
 
-Download `music-relay-<version>.apk` from [Releases](../../releases) and install it on both devices.
+[Download Music Relay 1.1.0](https://github.com/gaowei724/music-relay/releases/download/v1.1.0/music-relay-1.1.0.apk) · [Release notes and SHA-256 checksum](../../releases/tag/v1.1.0)
+
+Install the same APK on both devices. If you already use Music Relay, update the **player** first and keep the existing installation to preserve pairing. A 1.0.x remote can still control the updated player.
+
+### Apple Music changes in 1.1.0
+
+If the phone showed a successful track change while the player stayed on the previous song, update the player. Music Relay now uses AndroidX Media3 and checks the track ID reported by the system media session before confirming a change. This was tested with Apple Music 7.1.0 on Android 16. No root or Shizuku is required.
 
 ## Getting started
 
@@ -154,7 +160,8 @@ No, by design: search and tap in the phone's own music app and the player follow
 
 ## Build from source
 
-No Gradle needed — just the Android SDK (build-tools 34.0.0, platforms;android-34) and JDK 17:
+Build with Android SDK (build-tools 34.0.0, platforms;android-34), JDK 17, Python 3 and curl.
+The first build downloads Media3 and its dependencies from Google Maven and Maven Central into `.media3-cache/`.
 
 ```bash
 export ANDROID_HOME=/path/to/android-sdk
